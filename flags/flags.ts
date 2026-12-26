@@ -312,7 +312,7 @@ function parseArgs<TFlagOptions extends FlagOptions>(
     const currentRaw = current;
     let splitCount = 0;
     if (maybeIsShort && current.length > 2 && current[2] !== ".") {
-      const flags = splitFlags(current);
+      const flags = splitFlags(current, opts.flags);
       splitCount = flags.length;
       args.splice(argsIndex, 1, ...flags);
       current = args[argsIndex];
@@ -718,19 +718,29 @@ function parseDottedOptions(ctx: ParseFlagsContext): void {
   );
 }
 
-function splitFlags(flag: string): Array<string> {
+function splitFlags(flag: string, options?: Array<FlagOptions>): Array<string> {
   flag = flag.slice(1);
-  const normalized: Array<string> = [];
   const index = flag.indexOf("=");
   const flags = (index !== -1 ? flag.slice(0, index) : flag).split("");
 
-  if (isNaN(Number(flag[flag.length - 1]))) {
-    flags.forEach((val) => normalized.push(`-${val}`));
-  } else {
-    normalized.push(`-${flags.shift()}`);
-    if (flags.length) {
-      normalized.push(flags.join(""));
+  let count = isNaN(Number(flag[flag.length - 1])) ? flags.length : 1;
+  if (options) {
+    for (let i = 0; i < flags.length; i++) {
+      const option = getOption(options, flags[i]);
+      if (
+        option?.args?.length
+          ? !option.args[0].optional
+          : option?.type && !option.optionalValue
+      ) {
+        count = i + 1;
+        break;
+      }
     }
+  }
+
+  const normalized = flags.slice(0, count).map((name) => `-${name}`);
+  if (count < flags.length) {
+    normalized.push(flags.slice(count).join(""));
   }
 
   if (index !== -1) {
